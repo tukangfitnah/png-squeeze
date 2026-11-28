@@ -87,6 +87,8 @@ export function decodePng(bytes: Uint8Array): Image {
   const rgba = new Uint8Array(width * height * 4);
   const row = new Uint8Array(stride);
   const prev = new Uint8Array(stride);
+  const trnsGrey = trns && trns.length === 2 ? trns[1] : -1;
+  const trnsRgb = trns && trns.length === 6 ? (trns[1] << 16) | (trns[3] << 8) | trns[5] : -1;
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)];
     const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
@@ -109,12 +111,12 @@ export function decodePng(bytes: Uint8Array): Image {
       const d = x * 4;
       if (colourType === 0) {
         out[d] = out[d + 1] = out[d + 2] = row[s];
-        out[d + 3] = 255;
+        out[d + 3] = row[s] === trnsGrey ? 0 : 255;
       } else if (colourType === 2) {
         out[d] = row[s];
         out[d + 1] = row[s + 1];
         out[d + 2] = row[s + 2];
-        out[d + 3] = 255;
+        out[d + 3] = ((row[s] << 16) | (row[s + 1] << 8) | row[s + 2]) === trnsRgb ? 0 : 255;
       } else if (colourType === 3) {
         const idx = row[s];
         if (!palette || idx * 3 + 2 >= palette.length) throw new Error("palette index out of range");

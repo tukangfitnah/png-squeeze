@@ -5,15 +5,16 @@
 //
 // How it squeezes, in order:
 //   - colour-type reduction: at most 256 distinct colours -> a palette
-//     (colour type 3, ordered by frequency, with tRNS only where needed);
+//     (colour type 3, ordered by luminance — a second order, by frequency,
+//     is also tried — with tRNS only where needed);
 //     every pixel grey -> grey or grey+alpha; every pixel opaque -> RGB;
 //     otherwise RGBA. A fully transparent pixel's colour is kept, so the
 //     decode is exact in every channel.
-//   - per-row filter choice: each row is tried with all five PNG filters
-//     and the one with the smallest sum of absolute signed filtered bytes
-//     wins.
-//   - the filtered stream is deflated twice at zlib level 9 (default and
-//     filtered strategy) and the smaller stream is kept.
+//   - per-row filter choice: several whole-image filter schemes are
+//     tried for each candidate form (adaptive, entropy, brute force,
+//     fewest-pairs, and fixed filters) and the smallest level-9
+//     deflated stream wins; the winner is also tried with the filtered
+//     strategy.
 // The output holds only IHDR, PLTE, tRNS, IDAT and IEND, bit depth 8, no
 // interlace — exactly what the contest's checker reads.
 //
@@ -30,8 +31,11 @@ const I = process.env.MAKEFUN_INPUT_DIR ?? "/input";
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
 for (const id of readdirSync(I).sort()) {
-  const image = decodePng(new Uint8Array(readFileSync(join(I, id, "image.png"))));
-  if (image.width !== 1280 || image.height !== 720) throw new Error(`${id}: ${image.width}x${image.height}`);
-  mkdirSync(join(O, id), { recursive: true });
-  writeFileSync(join(O, id, "image.png"), squeezePng(image.rgba, image.width, image.height));
+  try {
+    const image = decodePng(new Uint8Array(readFileSync(join(I, id, "image.png"))));
+    mkdirSync(join(O, id), { recursive: true });
+    writeFileSync(join(O, id, "image.png"), squeezePng(image.rgba, image.width, image.height));
+  } catch (err) {
+    console.error(`${id}: skipped (${err instanceof Error ? err.message : String(err)})`);
+  }
 }
